@@ -119,6 +119,9 @@ def parse_tob3_header(header: list[str], path: Path) -> TOB3Header:
     names = [n.strip() for n in next(reader)]
     units = [u.strip() for u in next(reader)]
     processing = [p.strip() for p in next(reader)]
+    # csci_dtypes = []
+    # for d in reader:
+    #     csci_dtypes.append(d.strip().upper())
     csci_dtypes = [d.strip().upper() for d in next(reader)]
 
     names, units, processing, csci_dtypes = validate_fields(names, units, processing, csci_dtypes, path)
@@ -327,6 +330,11 @@ def format_toa5_header(header: TOA5Header | TOB1Header | TOB2Header | TOB3Header
         line_4 + '\n'
     )
 
+def validate_header_nbytes(header_bytes: list[str], path: Path) -> None:
+    for ln in header_bytes:
+        if len(ln) >= MAX_LINE - 1:
+            raise ValueError(f"Header line size exceeds maximum expected ({MAX_LINE} bytes) in {path}. The header may be corrupt. Change formats.MAX_LINE to increase the limit.")
+
 def parse_file_header(buff: BufferedReader, path: Path) -> tuple[TOB3Header | TOB2Header | TOB1Header | TOA5Header, int]:
     """Parse the header of a TOB or TOA5 file and return a header object, along with the number of bytes read from the file."""
     path = Path(path)
@@ -336,15 +344,19 @@ def parse_file_header(buff: BufferedReader, path: Path) -> tuple[TOB3Header | TO
     match file_type:
         case FileType.TOB3:
             header_bytes = [buff.readline(MAX_LINE).decode("ascii", errors="ignore") for _ in range(6)]
+            validate_header_nbytes(header_bytes, path)
             header = parse_tob3_header(header_bytes, path)
         case FileType.TOB2:
             header_bytes = [buff.readline(MAX_LINE).decode("ascii", errors="ignore") for _ in range(6)]
+            validate_header_nbytes(header_bytes, path)
             header = parse_tob2_header(header_bytes, path)
         case FileType.TOB1:
             header_bytes = [buff.readline(MAX_LINE).decode("ascii", errors="ignore") for _ in range(5)]
+            validate_header_nbytes(header_bytes, path)
             header = parse_tob1_header(header_bytes, path)
         case FileType.TOA5:
             header_bytes = [buff.readline(MAX_LINE).decode("ascii", errors="ignore") for _ in range(4)]
+            validate_header_nbytes(header_bytes, path)
             header = parse_toa5_header(header_bytes, path)
 
     ascii_header_nbytes = buff.tell()

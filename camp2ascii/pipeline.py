@@ -208,20 +208,19 @@ def execute_config(cfg: Config) -> Iterator[Path] | Iterator[pd.DataFrame]:
 
     nbytes_proc_total = 0
     try:
-        # generator for lazy eval
-        process_file_gen = ((*process_file(path, cfg.stop_cond), path) for path in cfg.input_files)
-        # matching_file_dict: dict[int, list[pd.DataFrame]] = {}
-        while True:
-            
+        longest_name = max(len(p.name) for p in cfg.input_files)
+        for path in cfg.input_files:
             # skip any files that raise errors during processing, but log the error and the file that caused it
+            if cfg.pbar is not None:
+                padded = ("{:>" + str(longest_name) + "s}").format(path.name)
+                cfg.pbar.set_description("..." + padded)
+                cfg.pbar.refresh()
             try:
-                df, header, path = next(process_file_gen, (None, None, None))
+                df, header = process_file(path, cfg.stop_cond)
+                print(header.rec_intvl)
             except Exception as e:
                 warn(f"Error processing file {path}: {e}. Skipping this file.")
                 continue
-            # end of iteration
-            if df is None:
-                break
             if cfg.pbar is not None:
                 nbytes_proc_total += path.stat().st_size
                 cfg.pbar.n = nbytes_proc_total

@@ -1,5 +1,6 @@
 from time import sleep
 from unittest import TestCase
+from unittest.mock import patch
 from pathlib import Path
 import re
 
@@ -9,8 +10,31 @@ import numpy as np
 import sys
 sys.path.append(str((Path(__file__).parent.parent).resolve()))
 from camp2ascii import camp2ascii
+from camp2ascii.formats import Config, OutputFormat
+from camp2ascii.pipeline import execute_config
 
 class TestCamp2Ascii(TestCase):
+    def test_processing_error_reports_path_and_continues(self):
+        for paths in ([Path("bad"), Path("good")], [Path("first"), Path("bad"), Path("good")]):
+            with self.subTest(paths=paths):
+                cfg = Config(
+                    input_files=paths, out_dir=Path("."), stop_cond=0, pbar=None,
+                    store_record_numbers=True, store_timestamp=True, timedate_filenames=None,
+                    time_interval=None, contiguous_timeseries=0, append_to_last_file=False,
+                    output_format=OutputFormat.PANDAS, verbose=1, mode="api", log_file=None,
+                )
+
+                def process(path, stop_cond):
+                    if path == Path("bad"):
+                        raise ValueError("invalid input")
+                    return pd.DataFrame({"file": [str(path)]}), None
+
+                with patch("camp2ascii.pipeline.process_file", side_effect=process):
+                    with self.assertWarnsRegex(UserWarning, r"Error processing file bad: invalid input"):
+                        results = list(execute_config(cfg))
+
+                self.assertEqual([df["file"][0] for df in results], [str(p) for p in paths if p != Path("bad")])
+
     def test_replicate_cardconvert(self):
         parent = Path(__file__).parent.resolve()
         in_dir = parent / "raw"
