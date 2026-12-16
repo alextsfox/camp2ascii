@@ -16,7 +16,6 @@ from .decode import (
 from .headers import parse_file_header
 from .ingest import ingest_tob3_data, ingest_tob2_data, ingest_tob1_data
 from .output import write_toa5_file, write_csv_file, write_feather_file, write_parquet_file
-from .restructure import build_matching_file_dict, split_files_by_time_interval, order_files_by_time
 from .warninghandler import get_global_warn, set_global_warn
 from .logginghandler import get_global_log, set_global_log
 from .utils import toa5_to_pandas

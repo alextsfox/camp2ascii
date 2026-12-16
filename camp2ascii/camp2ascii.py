@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 #     0: disabled (default)
 #     1: conservative. Any missing timestamps in the final output files will be filled with NANs to the extent of the timespan of the file.
 #     2: aggressive. to 1, except if time_interval is also enabled, this will generate files containing only NANs if necessary to fill gaps between existing files.
+
 def camp2ascii(
         input_files: str | Path, 
         output_dir: str | Path, 
