@@ -5,9 +5,11 @@ from collections.abc import Sequence
 from typing import Optional
 from pathlib import Path
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
-from .camp2ascii import _main as c2a_main
-from .warninghandler import set_global_warn
+from .pipeline import execute_config_cli, _build_config
+from .formats import OutputFormatLike, TimedateFilenameLike
+from .warninghandler import get_global_warn, set_global_warn
 from .logginghandler import set_global_log
 
 
@@ -39,16 +41,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         "1: show warnings (default)\n"\
         "2: show all warnings and logs\n"\
         "3: write all warnings and logs (except pbar) to a file named .camp2ascii_*.log in the output directory.")
-    # parser.add_argument("-time-interval", dest="time_interval", default=None, help="Time interval for output file splitting (e.g., '15min').")
     parser.add_argument("-timedate-filenames", dest="timedate_filenames", choices=["ymd", "yj"], default=None, help="Name files based on the first timestamp in each file. Default is disabled.\n"\
         "ymd: use YYYY_MM_DD_HHMM format\n"\
         "yj: use YYYY_DDD_HHMM format")
-    # parser.add_argument("-contiguous-timeseries", dest="contiguous_timeseries", choices=[0, 1, 2], type=int, default=0, help="Whether to stitch fill in missing timestamps in the final output files with NANs.\n"\
-    #     "0: disabled (default)\n"\
-    #     "1: conservative. Missing timestamps fill with NANs in existing output files (after time splitting).\n"\
-    #     "2: aggressive. If used with time_interval, also generate files containing all NANs if necessary to fill gaps between existing files.")
     parser.add_argument("-hide-timestamps", dest="store_timestamp", action="store_false", help="Do not include the TIMESTAMP field in the output files. Default is to include it.")
     parser.add_argument("-hide-record", dest="store_record_number", action="store_false", help="Do not include the RECORD field in the output files. Default is to include it.")
+    parser.add_argument("-timestamp-index", dest="timestamp_index", action="store_true", help="Use the TIMESTAMP column as the index for the output DataFrames. Irrelevant if hide-timestamps is used or if the output format is 'toa5' or 'csv'")
     parser.add_argument("-output-format", dest="output_format", choices=["toa5", "csv", "feather", "parquet"], default="toa5", help="Output file format. Options are \"toa5\" (default), \"csv\", \"feather\", and \"parquet\".")
     return parser.parse_args(argv)
 
@@ -67,33 +65,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         log_file_buffer = open(log_file, "w")
     set_global_warn(mode="cli", verbose=args.verbose, logfile_buffer=log_file_buffer)
     set_global_log(mode="cli", verbose=args.verbose, logfile_buffer=log_file_buffer)
+    
+    n_invalid = args.n_invalid if args.n_invalid > 0 else None
+    cfg = _build_config(
+        input_files=args.inputs,
+        output_dir=out_dir,
+        n_invalid=n_invalid,
+        pbar=args.pbar,
+        store_record_numbers=args.store_record_number,
+        store_timestamp=args.store_timestamp,
+        timestamp_index=args.timestamp_index,
+        timedate_filenames=args.timedate_filenames,
+        mode="cli",
+        log_file=log_file,
+        output_format=args.output_format,
+        verbose=args.verbose,
+    )
 
-    contiguous_timeseries = 0
-    time_interval = None
     try:
-        n_invalid = args.n_invalid if args.n_invalid > 0 else None
-        out_files = c2a_main(
-            input_files=args.inputs,
-            output_dir=out_dir,
-            n_invalid=n_invalid,
-            pbar=args.pbar,
-            store_record_numbers=args.store_record_number,
-            store_timestamp=args.store_timestamp,
-            time_interval=time_interval,
-            timedate_filenames=args.timedate_filenames,
-            contiguous_timeseries=contiguous_timeseries,
-            append_to_last_file=False,
-            mode="cli",
-            log_file=log_file,
-            output_format=args.output_format,
-            verbose=args.verbose,
-        )
-
-        sys.stdout.write("\n".join(str(p) for p in out_files) + "\n")
+        # force execution of the generator
+        list(execute_config_cli(cfg))
         return 0
     finally:
         if log_file_buffer is not None:
             log_file_buffer.close()
+    
 
 
 if __name__ == "__main__":

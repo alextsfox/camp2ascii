@@ -66,7 +66,7 @@ def write_csv_file(
     log(f"Wrote csv file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")
 
 
-def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True):
+def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True, timestamp_index: bool = False):
     """write a feather file."""
     output_path = Path(output_path)
     if not include_timestamp:
@@ -75,13 +75,16 @@ def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2H
         df.drop(columns="RECORD", inplace=True, errors='ignore')
     if header.file_type == FileType.TOB1:
         df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+
+    if "TIMESTAMP" in df.columns and timestamp_index:
+        df.set_index("TIMESTAMP", inplace=True)
     df.to_feather(output_path)
 
     log = get_global_log()
     log(f"Wrote feather file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")
 
 
-def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True):
+def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True, timestamp_index: bool = False):
     """write a parquet file."""
     output_path = Path(output_path)
     if not include_timestamp:
@@ -90,8 +93,9 @@ def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2H
         df.drop(columns="RECORD", inplace=True, errors='ignore')
     if header.file_type == FileType.TOB1:
         df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
-    
-    df.to_parquet(output_path, index=False)
+    if "TIMESTAMP" in df.columns and timestamp_index:
+        df.set_index("TIMESTAMP", inplace=True)
+    df.to_parquet(output_path)
 
     log = get_global_log()
     log(f"Wrote parquet file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")

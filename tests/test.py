@@ -3,16 +3,88 @@ from unittest import TestCase
 from unittest.mock import patch
 from pathlib import Path
 import re
+import tempfile
 
 import pandas as pd
 import numpy as np
 
 import sys
 sys.path.insert(0, str((Path(__file__).parent.parent).resolve()))
-from camp2ascii import camp2ascii
+from camp2ascii import camp2ascii, toa5_to_pandas
 from camp2ascii.formats import Config, OutputFormat
 from camp2ascii.pipeline import execute_config
 from camp2ascii.combine_by_time import combine_by_time
+
+class TestToa5NumericParsing(TestCase):
+    def read_values(self, rows, **kwargs):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "data.dat"
+            path.write_text(
+                '"TOA5","station","CR1000X","1","os","program","123","table"\n'
+                '"RECORD","value"\n'
+                '"RN","unit"\n'
+                '"","Smp"\n'
+                + rows,
+                encoding="ascii",
+            )
+            return toa5_to_pandas(path, **kwargs)["value"]
+
+    def test_fraction_after_integer_is_not_truncated(self):
+        values = self.read_values('1,1\n2,1.9\n3,"NAN"\n')
+        self.assertEqual(values.iloc[:2].tolist(), [1.0, 1.9])
+        self.assertTrue(values.isna().iloc[2])
+
+    def test_large_integers_and_missing_values_remain_exact(self):
+        values = self.read_values('1,9007199254740993\n2,"NAN"\n', int_na_fill_value=-1)
+        self.assertEqual(values.tolist(), [9007199254740993, -1])
+
+    def test_integer_outside_signed_range_with_missing_value(self):
+        values = self.read_values('1,18446744073709551615\n2,"NAN"\n')
+        self.assertEqual(values.tolist(), [18446744073709551615, -9999])
+
+    def test_large_integer_in_mixed_numeric_column_uses_floats(self):
+        values = self.read_values('1,1.5\n2,9007199254740993\n3,"NAN"\n')
+        self.assertTrue(pd.api.types.is_float_dtype(values))
+        self.assertEqual(values.iloc[:2].tolist(), [1.5, float(9007199254740993)])
+        self.assertTrue(values.isna().iloc[2])
+
+    def test_mixed_column_accepts_integer_beyond_uint64(self):
+        values = self.read_values('1,1.5\n2,18446744073709551616\n')
+        self.assertTrue(pd.api.types.is_float_dtype(values))
+        self.assertEqual(values.iloc[1], float(18446744073709551616))
+
+    def test_float_overflow_raises(self):
+        with self.assertRaisesRegex(ValueError, "exceeds float range"):
+            self.read_values('1,1.5\n2,1e400\n')
+
+    def test_quoted_numeric_text_is_not_converted(self):
+        values = self.read_values('1,"000123"\n2,"000456"\n')
+        self.assertEqual(values.tolist(), ["000123", "000456"])
+
+    def test_quoted_commas_and_escaped_quotes(self):
+        values = self.read_values('1,"hello, world"\n2,"he said ""hi, there"""\n')
+        self.assertEqual(values.tolist(), ["hello, world", 'he said "hi, there"'])
+
+    def test_quoted_comma_in_multiline_field(self):
+        values = self.read_values('1,"hello,\nworld"\n2,"another, value"\n')
+        self.assertEqual(values.tolist(), ["hello,\nworld", "another, value"])
+
+    def test_quoted_comma_before_other_columns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "data.dat"
+            path.write_text(
+                '"TOA5","station","CR1000X","1","os","program","123","table"\n'
+                '"RECORD","text","code","measurement"\n'
+                '"RN","","",""\n'
+                '"","Smp","Smp","Smp"\n'
+                '1,"hello, world","00123",42\n',
+                encoding="ascii",
+            )
+            result = toa5_to_pandas(path)
+        self.assertEqual(result.loc[1, "text"], "hello, world")
+        self.assertEqual(result.loc[1, "code"], "00123")
+        self.assertEqual(result.loc[1, "measurement"], 42)
+
 
 class TestCamp2Ascii(TestCase):
     def test_processing_error_reports_path_and_continues(self):

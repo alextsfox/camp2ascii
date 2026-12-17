@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from collections.abc import Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.lib.recfunctions import structured_to_unstructured
 import pandas as pd
 
-from .formats import FileType, Footer, TOA5Header, TOB3Header, TOB2Header, TOB1Header, Config, TO_EPOCH, OutputFormat
+from .formats import FileType, Footer, TOA5Header, TOB3Header, TOB2Header, TOB1Header, Config, TO_EPOCH, OutputFormat, OutputFormatLike, TimedateFilenameLike
 from .decode import (
     FRAME_HEADER_DTYPE, FINAL_TYPES,
     decode_fp2, decode_fp4, decode_nsec, decode_secnano, decode_frame_header_timestamp, decode_bool, decode_bool8
@@ -194,8 +195,7 @@ def process_file(path: Path | str, n_invalid: int | None = None) -> tuple[pd.Dat
     
     return df, header
 
-
-def execute_config(cfg: Config) -> Iterator[Path] | Iterator[pd.DataFrame]:
+def execute_config_api(cfg: Config) -> Iterator[tuple[pd.DataFrame, Any]]:
 
     log_file_buffer = None
     if cfg.log_file is not None:
@@ -219,9 +219,9 @@ def execute_config(cfg: Config) -> Iterator[Path] | Iterator[pd.DataFrame]:
             # skip any files that raise errors during processing, but log the error and the file that caused it
             try:
                 df, header = process_file(path, cfg.stop_cond)
-                print(header.rec_intvl)
             except Exception as e:  # TODO: consider logging the traceback or adding an option to raise the exception instead of skipping
                 warn(f"Error processing file {path}: {e}. Skipping this file.")
+                yield pd.DataFrame(), None
                 continue
             
             if cfg.pbar is not None:
@@ -229,61 +229,184 @@ def execute_config(cfg: Config) -> Iterator[Path] | Iterator[pd.DataFrame]:
                 cfg.pbar.n = nbytes_proc_total
                 cfg.pbar.refresh()
 
-            # here, we can do the splicing to make contiguous or time-interval dataframes before we write them out
+            if not cfg.store_timestamp:
+                df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
+            if not cfg.store_record_numbers:
+                df.drop(columns="RECORD", inplace=True, errors='ignore')
 
-            # name the files that get written
-            if cfg.output_format != OutputFormat.PANDAS:
-                # we have a prefix, which is either TOA5_ or nothing
-                # we have the original file stem
-                # we have a number we can append to the stem to avoid filename collisions
-                # we have a timedate that is either _YYYYMMDD etc or nothing
-                # we have a suffix that is either .dat, .csv, .feather, or .parquet depending on the output format
-                # in the end, we have: <prefix><stem><num><timedate><suffix>
-                prefix = ""
-                original_stem = Path(path).stem
-                num = 0
-                timedate = ""
-                suffix = ""
-                match cfg.output_format:
-                    case OutputFormat.TOA5:
-                        suffix = ".dat"
-                        prefix = "TOA5_"
-                    case OutputFormat.CSV:
-                        suffix = ".csv"
-                    case OutputFormat.FEATHER:
-                        suffix = ".feather"
-                    case OutputFormat.PARQUET:
-                        suffix = ".parquet"
-                    case _:
-                        raise ValueError(f"Unsupported output format: {cfg.output_format}")
-                
-                if cfg.timedate_filenames is not None:
-                    timedate = "_" + df["TIMESTAMP"].min().strftime(cfg.timedate_filenames)
+            if cfg.timestamp_index and "TIMESTAMP" in df.columns and cfg.output_format == OutputFormat.PANDAS:
+                df.set_index("TIMESTAMP", inplace=True)
+            yield df, header
 
-                while (out_path := Path(cfg.out_dir) / (prefix + original_stem + "_" + str(num) + timedate + suffix)).exists():
-                    num += 1
-                
-                match cfg.output_format:
-                    case OutputFormat.TOA5:
-                        write_toa5_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers)
-                    case OutputFormat.CSV:
-                        write_csv_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers)
-                    case OutputFormat.FEATHER:
-                        write_feather_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers)
-                    case OutputFormat.PARQUET:
-                        write_parquet_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers)
-                    case _:
-                        raise ValueError(f"Unsupported output format: {cfg.output_format}")
-                     
-                yield out_path
-
-            # output format is pandas
-            else:
-                if not cfg.store_timestamp:
-                    df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
-                if not cfg.store_record_numbers:
-                    df.drop(columns="RECORD", inplace=True, errors='ignore')
-                yield df
     finally:
         if log_file_buffer is not None:
             log_file_buffer.close()
+
+def execute_config_cli(cfg: Config) -> Iterator[Path]:
+
+    df_header_gen = execute_config_api(cfg)
+
+    for (df, header), path in zip(df_header_gen, cfg.input_files):
+        if df is None or df.empty or header is None:
+            continue
+
+        # we have a prefix, which is either TOA5_ or nothing
+        # we have the original file stem
+        # we have a number we can append to the stem to avoid filename collisions
+        # we have a timedate that is either _YYYYMMDD etc or nothing
+        # we have a suffix that is either .dat, .csv, .feather, or .parquet depending on the output format
+        # in the end, we have: <prefix><stem><num><timedate><suffix>
+        prefix = ""
+        original_stem = Path(path).stem
+        num = 0
+        timedate = ""
+        suffix = ""
+        match cfg.output_format:
+            case OutputFormat.TOA5:
+                suffix = ".dat"
+                prefix = "TOA5_"
+            case OutputFormat.CSV:
+                suffix = ".csv"
+            case OutputFormat.FEATHER:
+                suffix = ".feather"
+            case OutputFormat.PARQUET:
+                suffix = ".parquet"
+            case _:
+                raise ValueError(f"Unsupported output format: {cfg.output_format}")
+        
+        if cfg.timedate_filenames is not None:
+            timedate = "_" + df["TIMESTAMP"].min().strftime(cfg.timedate_filenames)
+
+        while (out_path := Path(cfg.out_dir) / (prefix + original_stem + "_" + str(num) + timedate + suffix)).exists():
+            num += 1
+        
+        match cfg.output_format:
+            case OutputFormat.TOA5:
+                write_toa5_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers)
+            case OutputFormat.CSV:
+                write_csv_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers)
+            case OutputFormat.FEATHER:
+                write_feather_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers, cfg.timestamp_index)
+            case OutputFormat.PARQUET:
+                write_parquet_file(df, header, out_path, cfg.store_timestamp, cfg.store_record_numbers, cfg.timestamp_index)
+            case _:
+                raise ValueError(f"Unsupported output format: {cfg.output_format}")
+                
+        yield out_path
+
+def execute_config(cfg: Config) -> Iterator[Path] | Iterator[tuple[pd.DataFrame, Any]]:
+    if cfg.output_format != OutputFormat.PANDAS:
+        return execute_config_cli(cfg)
+    else:
+        return execute_config_api(cfg)
+
+def _build_config(
+    input_files: str | Path, 
+    output_dir: str | Path | None, 
+    n_invalid: int | None = None, 
+    pbar: bool = False, 
+    store_record_numbers: bool = True,
+    store_timestamp: bool = True,
+    time_interval: datetime.timedelta | None = None,
+    timedate_filenames: str | None = None,
+    contiguous_timeseries: int = 0,
+    append_to_last_file: bool = False,
+    output_format: OutputFormatLike = "pandas",
+    verbose: int=1,
+    mode: str = "api",
+    log_file: Path | None = None,
+    timestamp_index: bool = False,
+):
+    if output_format not in ("pandas", "toa5", "csv", "feather", "parquet"):
+        raise ValueError(f"Invalid output_format: {output_format}. Must be one of 'pandas', 'toa5', 'csv', 'feather', or 'parquet'.")
+    if not isinstance(verbose, int) or verbose < 0 or verbose > 3:
+        raise ValueError(f"Invalid verbose level: {verbose}. Must be an integer between 0 and 3.")
+    if output_dir is None and (output_format != "pandas" or verbose == 3):
+        raise ValueError("output_dir must be specified when output_format is not 'pandas' or verbose is 3.")
+
+    warn = get_global_warn()
+
+    # parse input files (supports glob pattern, directory, or single file)
+    if isinstance(input_files, map):
+        input_files = list(input_files)
+    if isinstance(input_files, str):
+        if "?" in input_files or "*" in input_files:
+            input_files = list(glob(input_files))
+    if isinstance(input_files, (str, Path)) and Path(input_files).is_dir():
+        input_files = list(Path(input_files).glob("*"))
+    if not isinstance(input_files, (list, tuple)):
+        input_files = [input_files]
+    input_files = [Path(p) for p in input_files]
+    
+    out_dir = None
+    if output_dir is not None:
+        out_dir = Path(output_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+    if n_invalid == 0:
+        n_invalid = None
+    if n_invalid is not None and not isinstance(n_invalid, int):
+        raise ValueError("n_invalid must be a non-negative integer or None.")
+
+    if pbar:
+        try:
+            from tqdm import tqdm
+            total_bytes_to_read = sum(p.stat().st_size for p in input_files)
+            pbar = tqdm(
+                total=total_bytes_to_read, 
+                unit="B", unit_scale=True, unit_divisor=1024, 
+                desc="Processing files", 
+                mininterval=0.25
+            )
+        except ImportError:
+            warn("tqdm not installed; progress bar disabled.")
+            pbar = None
+    elif not pbar:
+        pbar = None
+    else:
+        raise ValueError("Invalid value for pbar. Must be a boolean.")
+
+    match timedate_filenames:
+        case "ymd":
+            timedate_filenames = r"%Y_%m_%d_%H%M"
+        case "yj":
+            timedate_filenames = r"%Y_%j_%H%M"
+        case None:
+            timedate_filenames = None
+        case "none":
+            timedate_filenames = None
+        case 0:
+            timedate_filenames = None
+        case _:
+            raise ValueError("Invalid value for timedate_filenames. Must be 'ymd', 'yj', or None.")
+    
+    match output_format:
+        case "toa5":
+            output_format = OutputFormat.TOA5
+        case "csv":
+            output_format = OutputFormat.CSV
+        case "feather":
+            output_format = OutputFormat.FEATHER
+        case "parquet":
+            output_format = OutputFormat.PARQUET
+        case "pandas":
+            output_format = OutputFormat.PANDAS
+
+    cfg = Config(
+        input_files=input_files,
+        out_dir=out_dir,
+        stop_cond=n_invalid,
+        pbar=pbar,
+        store_record_numbers=store_record_numbers,
+        store_timestamp=store_timestamp,
+        time_interval=time_interval,
+        timedate_filenames=timedate_filenames,
+        contiguous_timeseries=contiguous_timeseries,
+        append_to_last_file=append_to_last_file,
+        output_format=output_format,
+        verbose=verbose,
+        mode=mode,
+        log_file=log_file,
+        timestamp_index=timestamp_index,
+    )
+    return cfg
