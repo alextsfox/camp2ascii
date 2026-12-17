@@ -23,3 +23,5 @@ publish.txt
 dist/
 build/
 **.egg-info/
+
+examples/converted/

@@ -168,7 +168,7 @@ def ingest_tob3_data(input_buff: BufferedReader, header: TOB3Header | TOB2Header
             log(f"Invalid frame footer found at byte {input_buff.tell() - FRAME_FOOTER_NBYTES} in {header.path.relative_to(header.path.parent.parent.parent)}. This frame will be skipped.")
             skipped_frames += 1
             if n_invalid is not None and skipped_frames >= n_invalid:
-                warn(f"Stopping after finding {skipped_frames} consecuting invalid frames in {header.path.relative_to(header.path.parent.parent.parent)}.")
+                log(f"Stopping after finding {skipped_frames} consecutive invalid frames in {header.path.relative_to(header.path.parent.parent.parent)}.")
                 break
             continue
 
