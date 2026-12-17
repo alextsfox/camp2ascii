@@ -16,6 +16,7 @@ This version implements several major changes to the Python API and CLI, add sev
 * Added `timestamp_index` to the Python API and `-timestamp-index` to the CLI for timestamp-indexed pandas, Feather, or Parquet output.
 * Updated the README, examples, and CLI help; added tests for time-series combining and TOA5 parsing.
 * hitting `n_invalid` limit now emits a log message instead of a warning.
+* Progress bar now displays the current file being processed.
 
 ## Fixed
 * Fixed TOA5 header metadata alignment when omitting RECORD or TIMESTAMP.

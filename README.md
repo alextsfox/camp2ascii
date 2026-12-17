@@ -27,9 +27,9 @@ The following command calls the CLI:
 camp2ascii ./64293_20Hz*.dat -odir ./ascii_files -pbar
 ```
 
-This will attempt to convert all files matching the glob pattern `./64293_20Hz*.dat` from TOB (binary) format to TOA5 (ASCII) format, outputting the resulting files to the `./ascii_files` directory. A progress bar will be displayed. The output paths are printed to stdout, one per line.
+This will attempt to convert all files matching the glob pattern `./64293_20Hz*.dat` from TOB (binary) format to TOA5 (ASCII) format, outputting the resulting files to the `./ascii_files` directory. A progress bar will be displayed.
 
-`INPUT` can be one or more files, a directory, or a glob pattern. Run `camp2ascii -h` for the full list of options.
+`INPUT` can be one or more files or a directory. The shell can expand an unquoted glob into file paths. Run `camp2ascii -h` or see the [CLI reference](#cli-reference) for options.
 
 ## Python API
 
@@ -37,7 +37,7 @@ This will attempt to convert all files matching the glob pattern `./64293_20Hz*.
 
 `toa5_to_pandas` reads a TOA5 file into a pandas DataFrame, attempting to infer the correct data types for each column.
 
-`combine_by_time` is a convenience function designed to mimic the `Use Time` option in the Campbell Scientific CardConvert software by aligning and merging multiple files based on their timestamps. This function is still experimental, and requires all input files to have identical columns, measurement intervals, and be .parquet files with time indices.
+`combine_by_time` is an experimental convenience function designed to mimic the `Use Time` option in the Campbell Scientific CardConvert software by aligning and merging Parquet files with time indices. See the [API reference](#python-api-reference) for parameters.
 
 ### Convert to ASCII and analyze
 
@@ -74,7 +74,7 @@ If you don't need files on disk, skip `output_dir` and use the default `output_f
 ```python
 from camp2ascii import camp2ascii
 
-for df in camp2ascii("./64293_20Hz*.dat"):
+for df, header in camp2ascii("./64293_20Hz*.dat"):
     print(df[["TIMESTAMP", "RECORD"]].head())
 ```
 
@@ -126,3 +126,71 @@ for window_start, combined_df in combined_df_generator:
     print(combined_df.head())
 
 ```
+
+## CLI reference
+
+| Argument | Type | Default | Description |
+| --- | --- | --- | --- |
+| `INPUT` | path(s) | required | One or more input files or a directory. |
+| `-odir` | path | required | Output directory; created if necessary. |
+| `-output-format` | `toa5`, `csv`, `feather`, `parquet` | `toa5` | Output file format. Feather and Parquet require `pyarrow`. |
+| `-n-invalid` | integer | `10` | Stop processing a file after this many invalid frames; `0` disables the limit. |
+| `-timedate-filenames` | `ymd` or `yj` | disabled | Include the first timestamp in output filenames, as `YYYY_MM_DD_HHMM` or `YYYY_DDD_HHMM`. |
+| `-hide-record` | flag | off | Omit the `RECORD` column. |
+| `-hide-timestamps` | flag | off | Omit the `TIMESTAMP` column. |
+| `-timestamp-index` | flag | off | Use `TIMESTAMP` as the index for Feather or Parquet output, when timestamps are included. |
+| `-verbose` | integer `0`–`3` | `1` | `0`: quiet; `1`: warnings; `2`: warnings and logs; `3`: write warnings and logs to a file in the output directory. |
+| `-pbar` | flag | off | Show a progress bar; requires `tqdm`. |
+| `-h`, `--help` | flag | off | Show CLI help and exit. |
+
+## Python API reference
+
+Import the functions with `from camp2ascii import camp2ascii, toa5_to_pandas, combine_by_time`. For full details, use `help()` on a function.
+
+### `camp2ascii`
+
+Arguments after `input_files` are keyword-only. Returns an iterator of `(DataFrame, header)` tuples for pandas output, or output `Path` objects for file formats.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `input_files` | path, string, or list of paths/strings | required | Input file, directory, glob pattern, or list of file paths. |
+| `store_record_number` | bool | `True` | Include the `RECORD` column. |
+| `store_timestamps` | bool | `True` | Include the `TIMESTAMP` column. |
+| `timestamp_index` | bool | `False` | Use `TIMESTAMP` as the index for pandas, Feather, or Parquet output when timestamps are included. |
+| `output_format` | string | `"pandas"` | One of `"pandas"`, `"toa5"`, `"csv"`, `"feather"`, or `"parquet"`; the last two require `pyarrow`. |
+| `output_dir` | path or `None` | `None` | Output directory; required for file output or `verbose=3`. |
+| `timedate_filenames` | `"ymd"`, `"yj"`, or `None` | `None` | Include the first timestamp in output filenames, using calendar date or year and day-of-year. |
+| `n_invalid` | int | `10` | Stop after this many invalid frames per file; `0` disables the limit. |
+| `verbose` | int | `1` | Verbosity level `0`–`3`, as in the CLI reference. |
+| `pbar` | bool | `False` | Show a progress bar; requires `tqdm`. |
+
+### `toa5_to_pandas`
+
+Reads a TOA5 file and returns a pandas `DataFrame`.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `path` | path or string | required | TOA5 file to read. |
+| `index_col` | `"TIMESTAMP"`, `"RECORD"`, or `None` | `"RECORD"` | Column to use as the index; `None` leaves the default index. |
+| `sort_index` | bool | `True` | Sort by index when an index column is selected. |
+| `na_values` | list | `["NAN", '"NAN"', "-9999"]` | Additional values recognized as missing. |
+| `int_na_fill_value` | int | `-9999` | Fill value for missing values in integer columns. |
+| `try_to_parse_dates` | bool | `True` | Attempt to identify and parse timestamp columns. |
+
+### `combine_by_time`
+
+Requires `pyarrow`. Returns an iterator of `(window_start, DataFrame)` tuples. `measurement_interval` and `timestamp_alignment` are required keyword arguments.
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `files` | iterable of paths/strings | required | Time-indexed Parquet files; may overlap or have different columns. |
+| `output_interval` | duration string, `pandas.Timedelta`, or `None` | `"1d"` | Window length, a whole multiple of `measurement_interval`; `None` produces one window spanning the data. |
+| `measurement_interval` | duration string or `pandas.Timedelta` | required | Sampling interval, e.g. `"50ms"` or `"1s"`. |
+| `timestamp_alignment` | `"start"`, `"end"`, or `"exact"` | required | Whether timestamps mark the start or end of averaging intervals, or exact measurement times. |
+| `origin` | string or `pandas.Timestamp` | `"1970-01-01 00:00:00"` | Anchor for window and sample-grid boundaries. |
+| `keep` | `"first"`, `"last"`, or `False` | `"first"` | How to handle duplicate timestamps: keep the first, last, or neither. |
+| `fill_empty_windows` | bool | `False` | Yield all-NaN windows for gaps between input data. |
+| `float_format` | NumPy dtype | `"float32"` | Floating-point dtype for output columns. |
+
+## Further examples
+Further examples can be found in the `examples` directory of the project repository (https://github.com/alextsfox/camp2ascii/tree/master/examples/example.ipynb)

@@ -3,6 +3,7 @@
 
 **.tdf
 **.sh
+!examples/example.sh
 
 __pycache__
 *.pyc
