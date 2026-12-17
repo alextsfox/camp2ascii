@@ -12,7 +12,7 @@ sys.path.insert(0, str((Path(__file__).parent.parent).resolve()))
 from camp2ascii import camp2ascii
 from camp2ascii.formats import Config, OutputFormat
 from camp2ascii.pipeline import execute_config
-from camp2ascii.restructure import combine_by_time
+from camp2ascii.combine_by_time import combine_by_time
 
 class TestCamp2Ascii(TestCase):
     def test_processing_error_reports_path_and_continues(self):
