@@ -15,6 +15,7 @@ This version implements several major changes to the Python API and CLI, add sev
 * Added experimental `combine_by_time` to merge time-indexed Parquet files into time windows, resolve overlaps, and fill missing timestamps (requires `pyarrow`).
 * Added `timestamp_index` to the Python API and `-timestamp-index` to the CLI for timestamp-indexed pandas, Feather, or Parquet output.
 * Updated the README, examples, and CLI help; added tests for time-series combining and TOA5 parsing.
+* hitting `n_invalid` limit now emits a log message instead of a warning.
 
 ## Fixed
 * Fixed TOA5 header metadata alignment when omitting RECORD or TIMESTAMP.

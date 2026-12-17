@@ -213,7 +213,7 @@ def execute_config_api(cfg: Config) -> Iterator[tuple[pd.DataFrame, Any]]:
             # progress bar
             if cfg.pbar is not None:
                 padded = ("{:>" + str(longest_name) + "s}").format(path.name)
-                cfg.pbar.set_description("..." + padded)
+                cfg.pbar.set_description(padded)
                 cfg.pbar.refresh()
             
             # skip any files that raise errors during processing, but log the error and the file that caused it
