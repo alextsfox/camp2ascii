@@ -297,17 +297,17 @@ def format_toa5_header(header: TOA5Header | TOB1Header | TOB2Header | TOB3Header
         units = ["RN"] + units
         procs = [""] + procs
     elif not include_record:
-        names = [n for n in names if n != "RECORD"]
         units = [u for n, u in zip(names, units) if n != "RECORD"]
         procs = [p for n, p in zip(names, procs) if n != "RECORD"]
+        names = [n for n in names if n != "RECORD"]
     if include_timestamp and "TIMESTAMP" not in header.names:
         names = ["TIMESTAMP"] + names
         units = ["TS"] + units
         procs = [""] + procs
     elif not include_timestamp:
-        names = [n for n in names if n != "TIMESTAMP"]
         units = [u for n, u in zip(names, units) if n != "TIMESTAMP"]
         procs = [p for n, p in zip(names, procs) if n != "TIMESTAMP"]
+        names = [n for n in names if n != "TIMESTAMP"]
     
     line_2 = ",".join(f'"{name}"' for name in names)
     line_3 = ",".join(f'"{unit}"' for unit in units)

@@ -2,7 +2,9 @@ from time import sleep
 from unittest import TestCase
 from unittest.mock import patch
 from pathlib import Path
+import csv
 import re
+import subprocess
 import tempfile
 
 import pandas as pd
@@ -14,6 +16,48 @@ from camp2ascii import camp2ascii, toa5_to_pandas
 from camp2ascii.formats import Config, OutputFormat
 from camp2ascii.pipeline import execute_config
 from camp2ascii.combine_by_time import combine_by_time
+
+
+class TestToa5HeaderFiltering(TestCase):
+    def test_cli_hidden_fields_keep_header_and_data_aligned(self):
+        project_dir = Path(__file__).resolve().parent.parent
+        inputs = ("TOB1_full10.dat", "TOB3_long19.dat")
+        options = (
+            ([], set()),
+            (["-hide-record"], {"RECORD"}),
+            (["-hide-timestamps"], {"TIMESTAMP"}),
+            (["-hide-record", "-hide-timestamps"], {"RECORD", "TIMESTAMP"}),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for input_name in inputs:
+                baseline = None
+                for option_number, (flags, hidden) in enumerate(options):
+                    with self.subTest(input=input_name, flags=flags):
+                        output_dir = Path(directory) / input_name / str(option_number)
+                        subprocess.run(
+                            [
+                                sys.executable, "-m", "camp2ascii",
+                                str(project_dir / "tests" / "raw" / input_name),
+                                "-odir", str(output_dir), "-verbose", "0", *flags,
+                            ],
+                            cwd=project_dir,
+                            check=True,
+                            capture_output=True,
+                            text=True,
+                        )
+                        files = list(output_dir.glob("*.dat"))
+                        self.assertEqual(len(files), 1)
+                        with files[0].open(newline="") as stream:
+                            rows = list(csv.reader(stream))
+                        if baseline is None:
+                            baseline = rows
+                            continue
+                        keep = [i for i, name in enumerate(baseline[1]) if name not in hidden]
+                        self.assertEqual(
+                            rows[1:],
+                            [[row[i] for i in keep] for row in baseline[1:]],
+                        )
+
 
 class TestToa5NumericParsing(TestCase):
     def read_values(self, rows, **kwargs):
