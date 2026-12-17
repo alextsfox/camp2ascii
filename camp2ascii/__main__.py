@@ -47,7 +47,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("-hide-timestamps", dest="store_timestamp", action="store_false", help="Do not include the TIMESTAMP field in the output files. Default is to include it.")
     parser.add_argument("-hide-record", dest="store_record_number", action="store_false", help="Do not include the RECORD field in the output files. Default is to include it.")
     parser.add_argument("-timestamp-index", dest="timestamp_index", action="store_true", help="Use the TIMESTAMP column as the index for the output DataFrames. Irrelevant if hide-timestamps is used or if the output format is 'toa5' or 'csv'")
-    parser.add_argument("-output-format", dest="output_format", choices=["toa5", "csv", "feather", "parquet"], default="toa5", help="Output file format. Options are \"toa5\" (default), \"csv\", \"feather\", and \"parquet\".")
+    parser.add_argument("-output-format", dest="output_format", choices=["toa5", "csv", "feather", "parquet"], default="toa5", help="Output file format. Options are \"toa5\" (default), \"csv\", \"feather\", and \"parquet\". \"feather\" and \"parquet\" require the pyarrow package.")
     return parser.parse_args(argv)
 
 

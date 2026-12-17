@@ -15,6 +15,7 @@ __pycache__
 **.out
 tests/c2a/*
 *.py
+!camp2ascii/combine_by_time.py
 **.ipynb
 
 publish.txt

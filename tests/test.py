@@ -3,6 +3,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from pathlib import Path
 import csv
+import importlib
 import re
 import subprocess
 import tempfile
@@ -16,6 +17,46 @@ from camp2ascii import camp2ascii, toa5_to_pandas
 from camp2ascii.formats import Config, OutputFormat
 from camp2ascii.pipeline import execute_config
 from camp2ascii.combine_by_time import combine_by_time
+
+
+class TestOptionalPyarrow(TestCase):
+    def test_import_succeeds_without_pyarrow_and_call_reports_dependency(self):
+        code = """
+import builtins
+real_import = builtins.__import__
+def without_pyarrow(name, *args, **kwargs):
+    if name == "pyarrow" or name.startswith("pyarrow."):
+        raise ModuleNotFoundError("No module named 'pyarrow'", name="pyarrow")
+    return real_import(name, *args, **kwargs)
+builtins.__import__ = without_pyarrow
+from camp2ascii import camp2ascii, combine_by_time
+try:
+    combine_by_time([], measurement_interval="1s", timestamp_alignment="exact")
+except ModuleNotFoundError as exc:
+    assert exc.name == "pyarrow"
+    assert "camp2ascii[extras]" in str(exc)
+else:
+    raise AssertionError("combine_by_time did not report missing pyarrow")
+"""
+        subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=Path(__file__).resolve().parent.parent,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_combining_parquet_still_works(self):
+        module = importlib.import_module("camp2ascii.combine_by_time")
+        path = Path(__file__).parent / "restructure" / "a.parquet"
+        with patch.object(module, "get_global_warn", return_value=lambda message: None):
+            with patch.object(module, "get_global_log", return_value=lambda message: None):
+                result = list(combine_by_time(
+                    [path], output_interval=None,
+                    measurement_interval="1s", timestamp_alignment="exact",
+                ))
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0][1]["x"].tolist(), list(range(100, 107)))
 
 
 class TestToa5HeaderFiltering(TestCase):

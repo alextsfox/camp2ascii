@@ -22,7 +22,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import pandas as pd
 
 
-from .pipeline import execute_config_api, _build_config
+from .pipeline import execute_config, _build_config
 from .formats import Config, OutputFormat, OutputFormatLike, TimedateFilenameLike
 from .warninghandler import get_global_warn, set_global_warn
 from .logginghandler import get_global_log, set_global_log
@@ -79,6 +79,7 @@ def camp2ascii(
     output_format: OutputFormatLike, optional
         Options are ``"pandas"`` (default), ``"toa5"``, ``"csv"``, ``"feather"``, and ``"parquet"``.
         ``pandas`` returns an iterator of Pandas DataFrames. All other options return an iterator of Paths to the generated output files.
+        ``feather`` and ``parquet`` require the ``pyarrow`` package.
     output_dir : str | Path | None, optional
         Path to output directory. If the directory does not exist, it will be created. 
         Not required when ``output_format="pandas"`` and ``verbose < 3``.
@@ -139,7 +140,7 @@ def camp2ascii(
             log_file=log_file,
             timestamp_index=timestamp_index,
         )
-        return execute_config_api(cfg)
+        return execute_config(cfg)
     finally:
         if log_file_buffer is not None:
             log_file_buffer.close()
