@@ -209,17 +209,21 @@ def execute_config(cfg: Config) -> Iterator[Path] | Iterator[pd.DataFrame]:
     try:
         longest_name = max(len(p.name) for p in cfg.input_files)
         for path in cfg.input_files:
-            # skip any files that raise errors during processing, but log the error and the file that caused it
+            
+            # progress bar
             if cfg.pbar is not None:
                 padded = ("{:>" + str(longest_name) + "s}").format(path.name)
                 cfg.pbar.set_description("..." + padded)
                 cfg.pbar.refresh()
+            
+            # skip any files that raise errors during processing, but log the error and the file that caused it
             try:
                 df, header = process_file(path, cfg.stop_cond)
                 print(header.rec_intvl)
-            except Exception as e:
+            except Exception as e:  # TODO: consider logging the traceback or adding an option to raise the exception instead of skipping
                 warn(f"Error processing file {path}: {e}. Skipping this file.")
                 continue
+            
             if cfg.pbar is not None:
                 nbytes_proc_total += path.stat().st_size
                 cfg.pbar.n = nbytes_proc_total
@@ -229,7 +233,7 @@ def execute_config(cfg: Config) -> Iterator[Path] | Iterator[pd.DataFrame]:
 
             # name the files that get written
             if cfg.output_format != OutputFormat.PANDAS:
-                # we have a prefix, which is either TOA5_
+                # we have a prefix, which is either TOA5_ or nothing
                 # we have the original file stem
                 # we have a number we can append to the stem to avoid filename collisions
                 # we have a timedate that is either _YYYYMMDD etc or nothing
