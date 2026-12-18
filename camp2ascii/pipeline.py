@@ -232,9 +232,9 @@ def execute_config_api(cfg: Config) -> Iterator[tuple[pd.DataFrame, Any]]:
                 cfg.pbar.refresh()
 
             if not cfg.store_timestamp:
-                df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
+                df = df.drop(columns="TIMESTAMP", errors='ignore')
             if not cfg.store_record_numbers:
-                df.drop(columns="RECORD", inplace=True, errors='ignore')
+                df = df.drop(columns="RECORD", errors='ignore')
 
             if cfg.timestamp_index and "TIMESTAMP" in df.columns and cfg.output_format == OutputFormat.PANDAS:
                 df.set_index("TIMESTAMP", inplace=True)
