@@ -280,6 +280,7 @@ class TestCamp2Ascii(TestCase):
             # yield pandas dataframe
             out_df_gen = camp2ascii(in_files, pbar=False, verbose=0, output_format='pandas')
             for out_df in out_df_gen:
+                out_df = out_df[0]  # tuple
                 self.assertIsInstance(out_df, pd.DataFrame, f"Expected output to be a pandas DataFrame when output_format=4, but got {type(out_df)}")
             
         finally:
