@@ -1,5 +1,5 @@
 # 1.3.0
-This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes.
+This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes. 
 
 ## Breaking changes
 * Python API arguments after `input_files` are now keyword-only. Use string output formats (`"toa5"`, `"csv"`, `"feather"`, `"parquet"`, `"pandas"`) instead of numeric codes.
