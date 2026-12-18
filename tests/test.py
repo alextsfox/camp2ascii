@@ -78,7 +78,7 @@ class TestToa5HeaderFiltering(TestCase):
                 for option_number, (flags, hidden) in enumerate(options):
                     with self.subTest(input=input_name, flags=flags):
                         output_dir = Path(directory) / input_name / str(option_number)
-                        subprocess.run(
+                        result = subprocess.run(
                             [
                                 sys.executable, "-m", "camp2ascii",
                                 str(project_dir / "tests" / "raw" / input_name),

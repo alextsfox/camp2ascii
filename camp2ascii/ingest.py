@@ -25,15 +25,11 @@ def parse_footer(footer_bytes: bytes) -> Footer:
     )
 
 def parse_minor_frame(
-    input_buff: BufferedReader,
-    offset: int,
+    buf: bytes,
     frame_nbytes: int,
     file_type: FileType,
     val_stamp: int,
 ) -> tuple[list[bytes], list[bytes], list[Footer]] | None:
-    # Seek back to frame start and read the major frame as a single buffer
-    input_buff.seek(-frame_nbytes, 1)
-    buf = input_buff.read(frame_nbytes)
 
     header_size = FRAME_HEADER_NBYTES[file_type]
     pos = len(buf)
@@ -78,14 +74,14 @@ def parse_minor_frame(
 
     return minor_headers_raw, minor_data_raw, minor_footers_raw
 
-def parse_major_frame(input_buff: BufferedReader, frame_nbytes, file_type) -> tuple[bytes, bytes, Footer]:
-    # return to beginning of the frame to reader header and data once validation is successful
-    input_buff.seek(-frame_nbytes, 1)
-    header_bytes = input_buff.read(FRAME_HEADER_NBYTES[file_type])
-    data_bytes = input_buff.read(frame_nbytes - FRAME_HEADER_NBYTES[file_type] - FRAME_FOOTER_NBYTES)
-    input_buff.seek(FRAME_FOOTER_NBYTES, 1)
+# def parse_major_frame(input_buff: BufferedReader, frame_nbytes, file_type) -> tuple[bytes, bytes, Footer]:
+#     # return to beginning of the frame to reader header and data once validation is successful
+#     input_buff.seek(-frame_nbytes, 1)
+#     header_bytes = input_buff.read(FRAME_HEADER_NBYTES[file_type])
+#     data_bytes = input_buff.read(frame_nbytes - FRAME_HEADER_NBYTES[file_type] - FRAME_FOOTER_NBYTES)
+#     input_buff.seek(FRAME_FOOTER_NBYTES, 1)
 
-    return header_bytes, data_bytes
+#     return header_bytes, data_bytes
 
 def ingest_tob1_data(input_buff: BufferedReader, header: TOB1Header, ascii_header_nbytes: int) -> tuple[list[bytes], list[bytes], list[Footer], np.ndarray]:
     """TOB1 files do not have frame headers or footers, so we return empty lists for those and read the entire data section as a single block."""
