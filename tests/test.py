@@ -68,9 +68,9 @@ class TestToa5HeaderFiltering(TestCase):
         inputs = ("TOB1_full10.dat", "TOB3_long19.dat")
         options = (
             ([], set()),
-            (["-hide-record"], {"RECORD"}),
-            (["-hide-timestamps"], {"TIMESTAMP"}),
-            (["-hide-record", "-hide-timestamps"], {"RECORD", "TIMESTAMP"}),
+            (["--hide-record"], {"RECORD"}),
+            (["--hide-timestamps"], {"TIMESTAMP"}),
+            (["--hide-record", "--hide-timestamps"], {"RECORD", "TIMESTAMP"}),
         )
         with tempfile.TemporaryDirectory() as directory:
             for input_name in inputs:
@@ -82,7 +82,7 @@ class TestToa5HeaderFiltering(TestCase):
                             [
                                 sys.executable, "-m", "camp2ascii",
                                 str(project_dir / "tests" / "raw" / input_name),
-                                "-odir", str(output_dir), "-verbose", "0", *flags,
+                                "-o", str(output_dir), "-v", "2", *flags,
                             ],
                             cwd=project_dir,
                             check=True,
