@@ -17,12 +17,14 @@ This version implements several major changes to the Python API and CLI, add sev
 * Updated the README, examples, and CLI help; added tests for time-series combining and TOA5 parsing.
 * hitting `n_invalid` limit now emits a log message instead of a warning.
 * Progress bar now displays the current file being processed.
+* TOB3 parsing engine is more vectorized now, resulting up to a 2x speedup for large  (>50MB) files, and marginal speedup for small (<1MB) files.
 
 ## Fixed
 * Fixed TOA5 header metadata alignment when omitting RECORD or TIMESTAMP.
 * Fixed quoted commas in `toa5_to_pandas` and preserved large integers and fractional values during numeric parsing.
 * Fixed CLI verbosity configuration.
-* Increased supported header and field limits and added checks for oversized headers.
+* Increased supported header and field limits (2^11b -> 2^15b) after it was discovered that some valid TOB3 files exceeded the previous limits. Fixed warnings for for oversized headers and fields not being displayed properly, which caused some files to silently fail to parse.
+* Fixed an off-by-one error in the bitmask for reading TOB3 frame footers
 
 # 1.2.0
 * Update outdated version number in the `__init__.py` file
