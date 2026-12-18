@@ -16,71 +16,73 @@ if TYPE_CHECKING:
 def parse_footer(footer_bytes: bytes) -> Footer:
     content = int.from_bytes(footer_bytes[-4:], "little", signed=False)
     return Footer(
-        offset = content & 0x7FF,
-        file_mark = bool((content >> 11) & 0x1),
-        ring_mark = bool((content >> 12) & 0x1),
-        empty_frame = bool((content >> 13) & 0x1),
-        minor_frame = bool((content >> 14) & 0x1),
-        validation = (content >> 16) & 0xFFFF,
+        offset=content & 0x7FF,
+        file_mark=bool((content >> 11) & 0x1),
+        ring_mark=bool((content >> 12) & 0x1),
+        empty_frame=bool((content >> 14) & 0x1),  # bit 14
+        minor_frame=bool((content >> 15) & 0x1),  # bit 15
+        validation=(content >> 16) & 0xFFFF,
     )
 
-def parse_minor_frame(input_buff: BufferedReader, offset: int, frame_nbytes: int, file_type: FileType, val_stamp: int) -> tuple[list[bytes], list[bytes], list[Footer]]:
-    """A minor frame flag indicates that the frame is split up into multiple sub-frames.
-    The offset of the footer of each sub-frame gives the position of it's start byte within the major frame.
-    The last sub-frame is always corrupted, so we start from the second to last one and work our way backwards until we end up at the start of the major frame.
-    We then put the sub-frames in chronological order.
+def parse_minor_frame(
+    input_buff: BufferedReader,
+    offset: int,
+    frame_nbytes: int,
+    file_type: FileType,
+    val_stamp: int,
+) -> tuple[list[bytes], list[bytes], list[Footer]] | None:
+    # Seek back to frame start and read the major frame as a single buffer
+    input_buff.seek(-frame_nbytes, 1)
+    buf = input_buff.read(frame_nbytes)
 
-    The input_buff should start at the very end of the major frame.
-    """
-    # the last minor frame is always corrupted, so we rewind to the previous one
-    start = input_buff.tell()
-    input_buff.seek(frame_nbytes - offset - FRAME_FOOTER_NBYTES, 1)
-    minor_footer = parse_footer(input_buff.read(FRAME_FOOTER_NBYTES))
-    minor_frame_nbytes = minor_footer.offset
+    header_size = FRAME_HEADER_NBYTES[file_type]
+    pos = len(buf)
 
-    minor_frame_footers_raw = []
-    minor_frame_headers_raw = []
-    minor_frame_data_raw = []
-    while input_buff.tell() > start:
-        # go back to the head of the minor frame we sit at the foot of
-        input_buff.seek(-minor_frame_nbytes, 1)
+    minor_headers_raw: list[bytes] = []
+    minor_data_raw: list[bytes] = []
+    minor_footers_raw: list[Footer] = []
 
-        minor_frame_headers_raw.append(input_buff.read(FRAME_HEADER_NBYTES[file_type]))
-        minor_frame_data_raw.append(input_buff.read(minor_frame_nbytes - FRAME_HEADER_NBYTES[file_type] - FRAME_FOOTER_NBYTES))
-        minor_frame_footers_raw.append(minor_footer)
+    valid_stamps = {val_stamp, int(0xFFFF ^ val_stamp), val_stamp - 1, val_stamp + 1}
 
-        # accept validation stamps within a tolerance...sometimes frames with good-looking data are rejected when they have stamps that are very close to the real one
-        # why this happens is beyond me
-        valid_stamps = {val_stamp, int(0xFFFF ^ val_stamp), val_stamp - 1, val_stamp + 1}
-        if minor_footer.validation not in valid_stamps:
-            minor_frame_headers_raw.pop(-1)
-            minor_frame_data_raw.pop(-1)
-            minor_frame_footers_raw.pop(-1)
+    while pos >= FRAME_FOOTER_NBYTES:
+        footer = parse_footer(buf[pos - FRAME_FOOTER_NBYTES : pos])
         
-        # determine the size of the previous minor frame by reading its footer
-        # we only rewind minor_frame_nbytes because we already sit at the "head" of the footer
-        input_buff.seek(-minor_frame_nbytes, 1)
-        minor_footer = parse_footer(input_buff.read(FRAME_FOOTER_NBYTES))
-        minor_frame_nbytes = minor_footer.offset
-    
-    # put frames in chronological order
-    minor_frame_headers_raw.reverse()
-    minor_frame_data_raw.reverse()
-    minor_frame_footers_raw.reverse()
+        # In Campbell TOB2/TOB3, subframe chaining continues while minor flag is present
+        if not footer.minor_frame and pos != len(buf):
+            break
 
-    input_buff.seek(frame_nbytes, 1)  # seek back to the end of the minor frame for the next iteration of the major frame loop
+        size = footer.offset
+        if size < (header_size + FRAME_FOOTER_NBYTES) or size > pos:
+            break
 
-    if input_buff.tell() - start != frame_nbytes:
-        input_buff.seek(start + frame_nbytes, 0)  # seek to the end of the major frame to continue processing
+        begin = pos - size
+
+        if footer.validation in valid_stamps and not footer.empty_frame:
+            hdr = buf[begin : begin + header_size]
+            data = buf[begin + header_size : pos - FRAME_FOOTER_NBYTES]
+            minor_headers_raw.append(hdr)
+            minor_data_raw.append(data)
+            minor_footers_raw.append(footer)
+
+        pos = begin
+        if not footer.minor_frame:
+            break
+
+    if not minor_headers_raw:
         return None
-    return minor_frame_headers_raw, minor_frame_data_raw, minor_frame_footers_raw
+
+    # Chronological ordering (earliest subframe first)
+    minor_headers_raw.reverse()
+    minor_data_raw.reverse()
+    minor_footers_raw.reverse()
+
+    return minor_headers_raw, minor_data_raw, minor_footers_raw
 
 def parse_major_frame(input_buff: BufferedReader, frame_nbytes, file_type) -> tuple[bytes, bytes, Footer]:
     # return to beginning of the frame to reader header and data once validation is successful
-
+    input_buff.seek(-frame_nbytes, 1)
     header_bytes = input_buff.read(FRAME_HEADER_NBYTES[file_type])
     data_bytes = input_buff.read(frame_nbytes - FRAME_HEADER_NBYTES[file_type] - FRAME_FOOTER_NBYTES)
-
     input_buff.seek(FRAME_FOOTER_NBYTES, 1)
 
     return header_bytes, data_bytes
@@ -146,7 +148,6 @@ def ingest_tob3_data(input_buff: BufferedReader, header: TOB3Header | TOB2Header
 
     major_frame = 0  # only count major frames for now, since minor frames will be processed separately.
     for _ in range(header.table_nframes_expected + 5):
-        # validate the footer before proceeding
         input_buff.seek(frame_header_nbytes + header.data_nbytes, 1)
         
         footer_bytes = input_buff.read(FRAME_FOOTER_NBYTES)
@@ -172,21 +173,18 @@ def ingest_tob3_data(input_buff: BufferedReader, header: TOB3Header | TOB2Header
                 break
             continue
 
-        # return to beginning of the frame to reader header and data once validation is successful
-        input_buff.seek(-header.frame_nbytes, 1)  # seek back to the beginning of the frame
-        
         if footer.minor_frame:
             minor_frame_raw = parse_minor_frame(input_buff, footer.offset, header.frame_nbytes, header.file_type, header.val_stamp)
             if minor_frame_raw is not None:
                 minor_headers_raw.append(minor_frame_raw[0])
                 minor_data_raw.append(minor_frame_raw[1])
                 minor_footers_raw.append(minor_frame_raw[2])
-                log(f"Processed minor frame at byte {input_buff.tell() - header.frame_nbytes} in {header.path.relative_to(header.path.parent.parent.parent)}. Valid lines: {valid_lines}/{header.data_nlines}. Number of sub-frames: {len(minor_headers_raw)}.")
+                log(f"Processed minor frame at byte {input_buff.tell() - header.frame_nbytes} in {header.path.relative_to(header.path.parent.parent.parent)}. Valid lines: {valid_lines}/{header.data_nlines}. Number of sub-frames: {len(minor_frame_raw[0])}.")
             else:
                 warn(f"Byte count of the minor frame starting at byte {input_buff.tell() - header.frame_nbytes} of {header.path.relative_to(header.path.parent.parent.parent)} doesn't add up to the expected frame size. Discarding.")
-            
         else:
-            headers_raw[major_frame], data_raw[major_frame] = parse_major_frame(input_buff, header.frame_nbytes, header.file_type)  # only parse the major frame if there are no minor frames, since the minor frame parsing will have already validated the major frame's footer and we want to avoid parsing corrupted data in the case of misaligned minor frames
+            headers_raw[major_frame], data_raw[major_frame] = parse_major_frame(input_buff, header.frame_nbytes, header.file_type)
+            footers_raw[major_frame] = footer
             final_frame = major_frame + 1  # final frame is the last successfully validated one
             major_frame += 1
             log(f"Processed major frame at byte {input_buff.tell() - header.frame_nbytes} in {header.path.relative_to(header.path.parent.parent.parent)}.")
