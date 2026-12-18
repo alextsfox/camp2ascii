@@ -101,14 +101,14 @@ def ingest_tob3_data(
     ascii_header_nbytes: int,
     n_invalid: int | None,
 ) -> tuple[list[bytes], list[bytes], list[Footer], np.ndarray, list[list[bytes]], list[list[bytes]], list[list[Footer]]]:
-    """Ingest raw TOB3/TOB2 data using vectorized NumPy buffer slicing for high throughput."""
+    """Ingest raw TOB3/TOB2 data using vectorized NumPy buffer slicing"""
     warn = get_global_warn()
     log = get_global_log()
 
     frame_hdr_nbytes = FRAME_HEADER_NBYTES[header.file_type]
     frame_sz = header.frame_nbytes
 
-    # 1. Read binary section into a contiguous 2D uint8 numpy array
+    # Read binary section into a contiguous 2D uint8 numpy array
     input_buff.seek(0, 2)
     file_size = input_buff.tell()
     input_buff.seek(ascii_header_nbytes)
@@ -122,7 +122,7 @@ def ingest_tob3_data(
     raw_bytes = input_buff.read(n_frames * frame_sz)
     frames = np.frombuffer(raw_bytes, dtype=np.uint8).reshape((n_frames, frame_sz))
 
-    # 2. Vectorized footer extraction and stamp validation (32-bit little-endian)
+    # Footer extraction and stamp validation (32-bit little-endian)
     foot_raw = np.ascontiguousarray(frames[:, -FRAME_FOOTER_NBYTES:]).view("<u4").ravel()
     stamps = (foot_raw >> 16) & 0xFFFF
 
@@ -130,12 +130,13 @@ def ingest_tob3_data(
     # Support exact, complement, and ±1 tolerance in a vectorized condition
     valid_mask = (
         (stamps == v)
-        | (stamps == ((~v) & 0xFFFF))
+        # ring memory is indicated by complementary validation stamp. 
+        # We don't explicitely handle ring memory here, but files with ring-memory frames will still return valid data
+        | (stamps == ((~v) & 0xFFFF))  
         | (stamps == (v - 1))
         | (stamps == (v + 1))
     )
 
-    # Vectorized flag extraction
     offsets = foot_raw & 0x7FF
     file_marks = ((foot_raw >> 11) & 0x1).astype(bool)
     ring_marks = ((foot_raw >> 12) & 0x1).astype(bool)
@@ -152,7 +153,7 @@ def ingest_tob3_data(
 
     skipped_consecutive = 0
 
-    # 3. Fast extraction loop
+    # Extract data
     for i in range(n_frames):
         if not valid_mask[i]:
             skipped_consecutive += 1
