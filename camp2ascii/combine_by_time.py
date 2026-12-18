@@ -65,7 +65,18 @@ def combine_by_time(
     fill_empty_windows: bool = False,
     float_format: npt.DTypeLike = "float32",
 ) -> Iterator[tuple[pd.Timestamp, pd.DataFrame]]:
-    """Combine parquet time-series files into fixed-span, gap-filled windows.
+    """
+    Similar to the `Use Time` option in the Campbell Scientific CardConvert software, 
+    the `combine_by_time` function combines data files and reorganizes them into 
+    regular time intervals, such as one DataFrame per day, regardless of the original 
+    file boundaries. It yields (interval_start, DataFrame) pairs that you can save 
+    or analyze separately; omit output_interval to combine all data into a single 
+    DataFrame. The resulting files will completely fill each time window with data, 
+    including NaNs for any missing timestamps, allowing them to be passed to downstream 
+    software such as EddyPro.
+
+    Currently, the `combine_by_time` function requires the input files to be in 
+    parquet format, and requires pyarrow to be installed.
 
     Requires pyarrow.
 

@@ -1,18 +1,18 @@
 # 1.3.0
-This version implements several major changes to the Python API and CLI, add several new features, and fixes various bugs.
+This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes.
 
 ## Breaking changes
 * Python API arguments after `input_files` are now keyword-only. Use string output formats (`"toa5"`, `"csv"`, `"feather"`, `"parquet"`, `"pandas"`) instead of numeric codes.
 * The Python API now default to pandas output instead of TOA5.
 * Python API yields `(DataFrame, header)` tuples for pandas output and Paths for file output.
-* In the Python API, an output directory is not required for pandas output unless `verbose=3`.
 * `n_invalid` now defaults to 10 in the API and CLI; use 0 to disable the limit.
 * `timedate_filenames` now uses `"ymd"` or `"yj"` instead of numeric options in the API and CLI.
 * The CLI no longer prints generated output paths to stdout.
-* Removed the legacy `camp2ascii.restructure` module.
+* Removed the legacy `camp2ascii.restructure` module, replaced with the new `combine_by_time` functionality for merging time-indexed Parquet files.
 
 ## Added and changed
-* Added experimental `combine_by_time` to merge time-indexed Parquet files into time windows, resolve overlaps, and fill missing timestamps (requires `pyarrow`).
+* In the Python API, an output directory is not required for pandas output unless `verbose=3`.
+* Added experimental `combine_by_time` function to merge time-indexed Parquet files into time windows, resolve overlaps, and fill missing timestamps (requires `pyarrow`).
 * Added `timestamp_index` to the Python API and `-timestamp-index` to the CLI for timestamp-indexed pandas, Feather, or Parquet output.
 * Updated the README, examples, and CLI help; added tests for time-series combining and TOA5 parsing.
 * hitting `n_invalid` limit now emits a log message instead of a warning.

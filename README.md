@@ -37,7 +37,14 @@ This will attempt to convert all files matching the glob pattern `./64293_20Hz*.
 
 `toa5_to_pandas` reads a TOA5 file into a pandas DataFrame, attempting to infer the correct data types for each column.
 
-`combine_by_time` is an experimental convenience function designed to mimic the `Use Time` option in the Campbell Scientific CardConvert software by aligning and merging Parquet files with time indices. See the [API reference](#python-api-reference) for parameters.
+Similar to the `Use Time` option in the Campbell Scientific CardConvert software, 
+the `combine_by_time` function combines data files and reorganizes them into 
+regular time intervals, such as one DataFrame per day, regardless of the original 
+file boundaries. It yields (interval_start, DataFrame) pairs that you can save 
+or analyze separately; omit output_interval to combine all data into a single 
+DataFrame. The resulting files will completely fill each time window with data, 
+including NaNs for any missing timestamps, allowing them to be passed to downstream 
+software such as EddyPro. See the [API reference](#python-api-reference) for parameters.
 
 ### Convert to ASCII and analyze
 
@@ -131,16 +138,16 @@ for window_start, combined_df in combined_df_generator:
 
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
-| `INPUT` | path(s) | required | One or more input files or a directory. |
-| `-odir` | path | required | Output directory; created if necessary. |
-| `-output-format` | `toa5`, `csv`, `feather`, `parquet` | `toa5` | Output file format. Feather and Parquet require `pyarrow`. |
-| `-n-invalid` | integer | `10` | Stop processing a file after this many invalid frames; `0` disables the limit. |
-| `-timedate-filenames` | `ymd` or `yj` | disabled | Include the first timestamp in output filenames, as `YYYY_MM_DD_HHMM` or `YYYY_DDD_HHMM`. |
-| `-hide-record` | flag | off | Omit the `RECORD` column. |
-| `-hide-timestamps` | flag | off | Omit the `TIMESTAMP` column. |
-| `-timestamp-index` | flag | off | Use `TIMESTAMP` as the index for Feather or Parquet output, when timestamps are included. |
-| `-verbose` | integer `0`–`3` | `1` | `0`: quiet; `1`: warnings; `2`: warnings and logs; `3`: write warnings and logs to a file in the output directory. |
-| `-pbar` | flag | off | Show a progress bar; requires `tqdm`. |
+| `INPUT` | path(s) or glob pattern | required | One or more input files, a directory, or a glob pattern. |
+| `-o`, `--output-dir` | path | required | Output directory; created if necessary. |
+| `-f`, `--output-format` | `toa5`, `csv`, `feather`, `parquet` | `toa5` | Output file format. Feather and Parquet require `pyarrow`. |
+| `--n-invalid` | integer | `10` | Stop reading a TOB2/TOB3 file after this many consecutive invalid frames; `0` disables the limit. A lower limit can speed up reading partially filled files. |
+| `--timedate-filenames` | `ymd` or `yj` | disabled | Name output files using the first timestamp: `YYYY_MM_DD_HHMM` for `ymd`, or `YYYY_DDD_HHMM` for `yj`, where `DDD` is the three-digit day of year. |
+| `--hide-record` | flag | off | Omit the `RECORD` field from output files. |
+| `--hide-timestamps` | flag | off | Omit the `TIMESTAMP` field from output files. |
+| `--timestamp-index` | flag | off | Use `TIMESTAMP` as the DataFrame index for Feather or Parquet output. Has no effect when `--hide-timestamps` is used or the output format is TOA5 or CSV. |
+| `-v`, `--verbosity` | integer `0`–`3` | `1` | `0`: silent; `1`: warnings to stderr; `2`: warnings to stderr and informational logs to stdout; `3`: warnings and logs, excluding the progress bar, to a `.camp2ascii_*.log` file in the output directory. |
+| `--progress` | flag | off | Print a progress bar to stdout; requires `tqdm`. |
 | `-h`, `--help` | flag | off | Show CLI help and exit. |
 
 ## Python API reference
@@ -193,4 +200,4 @@ Requires `pyarrow`. Returns an iterator of `(window_start, DataFrame)` tuples. `
 | `float_format` | NumPy dtype | `"float32"` | Floating-point dtype for output columns. |
 
 ## Further examples
-Further examples can be found in the `examples` directory of the project repository (https://github.com/alextsfox/camp2ascii/tree/master/examples/example.ipynb)
+Further examples can be found in the `examples` directory of the [project repository](https://github.com/alextsfox/camp2ascii/tree/master/examples)
