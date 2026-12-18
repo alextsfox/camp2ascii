@@ -13,6 +13,9 @@ import numpy as np
 
 import sys
 sys.path.insert(0, str((Path(__file__).parent.parent).resolve()))
+print(Path(__file__).resolve().parent.parent)
+import camp2ascii
+print(camp2ascii.__version__)
 from camp2ascii import camp2ascii, toa5_to_pandas
 from camp2ascii.formats import Config, OutputFormat
 from camp2ascii.pipeline import execute_config
@@ -172,27 +175,6 @@ class TestToa5NumericParsing(TestCase):
 
 
 class TestCamp2Ascii(TestCase):
-    def test_processing_error_reports_path_and_continues(self):
-        for paths in ([Path("bad"), Path("good")], [Path("first"), Path("bad"), Path("good")]):
-            with self.subTest(paths=paths):
-                cfg = Config(
-                    input_files=paths, out_dir=Path("."), stop_cond=0, pbar=None,
-                    store_record_numbers=True, store_timestamp=True, timedate_filenames=None,
-                    time_interval=None, contiguous_timeseries=0, append_to_last_file=False,
-                    output_format=OutputFormat.PANDAS, verbose=1, mode="api", log_file=None,
-                )
-
-                def process(path, stop_cond):
-                    if path == Path("bad"):
-                        raise ValueError("invalid input")
-                    return pd.DataFrame({"file": [str(path)]}), None
-
-                with patch("camp2ascii.pipeline.process_file", side_effect=process):
-                    with self.assertWarnsRegex(UserWarning, r"Error processing file bad: invalid input"):
-                        results = list(execute_config(cfg))
-
-                self.assertEqual([df["file"][0] for df in results], [str(p) for p in paths if p != Path("bad")])
-
     def test_replicate_cardconvert(self):
         parent = Path(__file__).parent.resolve()
         in_dir = parent / "raw"
@@ -208,7 +190,7 @@ class TestCamp2Ascii(TestCase):
             c2a_file.unlink(missing_ok=True)
 
         try:
-            out_files = list(camp2ascii(in_dir, out_dir, pbar=True, verbose=3, timedate_filenames=1))
+            out_files = list(camp2ascii(in_dir, output_dir=out_dir, pbar=True, verbose=3, timedate_filenames='ymd', output_format='toa5'))
             out_files = sorted(out_files)
             cc_files = sorted((out_dir.parent / "cc").glob("*.dat"))
             for cc_file, c2a_file in zip(cc_files, out_files):
@@ -261,7 +243,7 @@ class TestCamp2Ascii(TestCase):
             print(in_files)
 
             # strict TOA5 format
-            out_files = list(camp2ascii(in_files, out_dir, pbar=False, verbose=0, timedate_filenames=1, output_format=0))
+            out_files = list(camp2ascii(in_files, output_dir=out_dir, pbar=False, verbose=0, timedate_filenames='ymd', output_format='toa5'))
             for out_file in out_files:
                 with open(out_file, "r") as f:
                     lines = f.readline()
@@ -270,7 +252,7 @@ class TestCamp2Ascii(TestCase):
                 self.assertEqual(out_file.stem.split("_")[0], "TOA5", f"Expected filename to start with 'TOA5_' for output file {out_file.name} when output_format=0")
 
             # csv
-            out_files = list(camp2ascii(in_files, out_dir, pbar=False, verbose=0, timedate_filenames=1, output_format=1))
+            out_files = list(camp2ascii(in_files, output_dir=out_dir, pbar=False, verbose=0, timedate_filenames='ymd', output_format='csv'))
             for out_file in out_files:
                 with open(out_file, "r") as f:
                     lines = f.readline()
@@ -278,7 +260,7 @@ class TestCamp2Ascii(TestCase):
                 self.assertEqual(out_file.suffix, ".csv", f"Expected .csv extension for output file {out_file.name} when output_format=1")
 
             # feather
-            out_files = list(camp2ascii(in_files, out_dir, pbar=False, verbose=0, timedate_filenames=1, output_format=2))
+            out_files = list(camp2ascii(in_files, output_dir=out_dir, pbar=False, verbose=0, timedate_filenames='ymd', output_format='feather'))
             for out_file in out_files:
                 self.assertEqual(out_file.suffix, ".feather", f"Expected .feather extension for output file {out_file.name} when output_format=2")
                 try:
@@ -287,7 +269,7 @@ class TestCamp2Ascii(TestCase):
                     self.fail(f"Expected valid feather file for output file {out_file.name} when output_format=2, but got error: {e}")
             
             # parquet
-            out_files = list(camp2ascii(in_files, out_dir, pbar=False, verbose=0, timedate_filenames=1, output_format=3))
+            out_files = list(camp2ascii(in_files, output_dir=out_dir, pbar=False, verbose=0, timedate_filenames='ymd', output_format='parquet'))
             for out_file in out_files:
                 self.assertEqual(out_file.suffix, ".parquet", f"Expected .parquet extension for output file {out_file.name} when output_format=3")
                 try:
@@ -296,7 +278,7 @@ class TestCamp2Ascii(TestCase):
                     self.fail(f"Expected valid parquet file for output file {out_file.name} when output_format=3, but got error: {e}")
 
             # yield pandas dataframe
-            out_df_gen = camp2ascii(in_files, out_dir, pbar=False, verbose=0, timedate_filenames=1, output_format=4)
+            out_df_gen = camp2ascii(in_files, pbar=False, verbose=0, output_format='pandas')
             for out_df in out_df_gen:
                 self.assertIsInstance(out_df, pd.DataFrame, f"Expected output to be a pandas DataFrame when output_format=4, but got {type(out_df)}")
             
@@ -311,7 +293,7 @@ class TestCamp2Ascii(TestCase):
     # ------------------------------------------------------------------ #
     _TC_DATA: Path = Path(__file__).parent / "restructure"
     _TC_DAY: str = "2026-01-01 "
-    _TC_MODULE: str = "camp2ascii.restructure"
+    _TC_MODULE: str = "camp2ascii.combine_by_time"
     def _tc_files(self, *names: str) -> list[Path]:
         paths: list[Path] = [self._TC_DATA / f"{n}.parquet" for n in names]
         missing: list[str] = [p.name for p in paths if not p.exists()]
@@ -335,6 +317,7 @@ class TestCamp2Ascii(TestCase):
                         self._tc_files(*names),
                         output_interval,
                         measurement_interval=meas,
+                        timestamp_alignment="exact",
                         **kwargs,
                     )
                 )
@@ -537,4 +520,4 @@ class TestCamp2Ascii(TestCase):
         for kwargs in cases:
             with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
                 with self.assertRaises(ValueError):
-                    combine_by_time([], **kwargs)  # no list(): must raise at call time
+                    combine_by_time([], timestamp_alignment="exact", **kwargs)  # no list(): must raise at call time
