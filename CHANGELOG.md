@@ -1,5 +1,5 @@
 # 1.3.0
-This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes.
+This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes. 
 
 ## Breaking changes
 * Python API arguments after `input_files` are now keyword-only. Use string output formats (`"toa5"`, `"csv"`, `"feather"`, `"parquet"`, `"pandas"`) instead of numeric codes.
@@ -25,6 +25,7 @@ This version implements several major changes to the Python API and CLI, add sev
 * Fixed CLI verbosity configuration.
 * Increased supported header and field limits (2^11b -> 2^15b) after it was discovered that some valid TOB3 files exceeded the previous limits. Fixed warnings for for oversized headers and fields not being displayed properly, which caused some files to silently fail to parse.
 * Fixed an off-by-one error in the bitmask for reading TOB3 frame footers
+* No longer using df.drop(..., inplace=True), which is deprecated in pandas.
 
 # 1.2.0
 * Update outdated version number in the `__init__.py` file

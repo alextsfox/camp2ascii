@@ -23,11 +23,11 @@ def write_csv_file(
     """
     output_path = Path(output_path)
     if not include_timestamp:
-        df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
+        df = df.drop(columns="TIMESTAMP", errors='ignore')
     if not include_record:
-        df.drop(columns="RECORD", inplace=True, errors='ignore')
+        df = df.drop(columns="RECORD", errors='ignore')
     if header.file_type == FileType.TOB1:
-        df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+        df = df.drop(columns=["SECONDS", "NANOSECONDS"], errors='ignore')
     # strip trailing subseconds
     if "TIMESTAMP" in df.columns:
         df["TIMESTAMP"] = (
@@ -68,11 +68,11 @@ def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2H
     """write a feather file."""
     output_path = Path(output_path)
     if not include_timestamp:
-        df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
+        df = df.drop(columns="TIMESTAMP", errors='ignore')
     if not include_record:
-        df.drop(columns="RECORD", inplace=True, errors='ignore')
+        df = df.drop(columns="RECORD", errors='ignore')
     if header.file_type == FileType.TOB1:
-        df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+        df = df.drop(columns=["SECONDS", "NANOSECONDS"], errors='ignore')
 
     if "TIMESTAMP" in df.columns and timestamp_index:
         df.set_index("TIMESTAMP", inplace=True)
@@ -86,11 +86,11 @@ def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2H
     """write a parquet file."""
     output_path = Path(output_path)
     if not include_timestamp:
-        df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
+        df = df.drop(columns="TIMESTAMP", errors='ignore')
     if not include_record:
-        df.drop(columns="RECORD", inplace=True, errors='ignore')
+        df = df.drop(columns="RECORD", errors='ignore')
     if header.file_type == FileType.TOB1:
-        df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+        df = df.drop(columns=["SECONDS", "NANOSECONDS"], errors='ignore')
     if "TIMESTAMP" in df.columns and timestamp_index:
         df.set_index("TIMESTAMP", inplace=True)
     df.to_parquet(output_path)
@@ -116,9 +116,9 @@ def write_toa5_file(
     output_path = Path(output_path)
 
     if not include_timestamp:
-        df.drop(columns="TIMESTAMP", inplace=True, errors='ignore')
+        df = df.drop(columns="TIMESTAMP", errors='ignore')
     if not include_record:
-        df.drop(columns="RECORD", inplace=True, errors='ignore')
+        df = df.drop(columns="RECORD", errors='ignore')
 
 
     with open(output_path, "w") as output_buffer:
@@ -168,7 +168,7 @@ def write_toa5_file(
                 df[col] = df[col].apply(lambda x: "-1" if x else "0")
         
         if header.file_type == FileType.TOB1:
-            df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+            df = df.drop(columns=["SECONDS", "NANOSECONDS"], errors='ignore')
 
         for row in df.iterrows():
             output_buffer.write(",".join(str(x) for x in row[1].values) + "\n")
@@ -203,9 +203,9 @@ def write_toa5_file(
 #         df["TIMESTAMP"] = df["TIMESTAMP"].dt.strftime(r'%Y-%m-%d %H:%M:%S.%f').str.rstrip("0").str.rstrip(".").apply(lambda x: f'"{x}"')
         
 #         if not include_timestamp:
-#             df.drop(columns="TIMESTAMP", inplace=True)
+#             df = df.drop(columns="TIMESTAMP")
 #         if not include_record:
-#             df.drop(columns="RECORD", inplace=True)
+#             df = df.drop(columns="RECORD")
         
 #         # values > ~10^30 or so throw a runtimewarning when rounding
 #         # these values are already garbage, so we ignore the warning.
@@ -241,7 +241,7 @@ def write_toa5_file(
 #                     df[col] = df[col].apply(lambda x: f"{x:.16g}" if pd.notna(x) else '"NAN"').str.replace("e", "E")
 
 #         if header.file_type == FileType.TOB1:
-#             df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+#             df = df.drop(columns=["SECONDS", "NANOSECONDS"], errors='ignore')
 
 #         if "RECORD" in df.columns:
 #             df.sort_values("RECORD", inplace=True)
