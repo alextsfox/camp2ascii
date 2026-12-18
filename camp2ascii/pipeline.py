@@ -151,7 +151,7 @@ def process_file(path: Path | str, n_invalid: int | None = None) -> tuple[pd.Dat
         header, ascii_header_nbytes = parse_file_header(input_buff, path)
 
         if header.file_type in (FileType.TOB3, FileType.TOB2):
-            headers_raw, data_raw, footers_raw, minor_headers_raw, minor_data_raw, minor_footers_raw = ingest_tob3_data(input_buff, header, ascii_header_nbytes, n_invalid)
+            headers_raw, data_raw, footers_raw, mask, minor_headers_raw, minor_data_raw, minor_footers_raw = ingest_tob3_data(input_buff, header, ascii_header_nbytes, n_invalid)
             data_structured = np.frombuffer(b''.join(data_raw), dtype=header.intermediate_dtype)
             
 
@@ -220,7 +220,9 @@ def execute_config_api(cfg: Config) -> Iterator[tuple[pd.DataFrame, Any]]:
             try:
                 df, header = process_file(path, cfg.stop_cond)
             except Exception as e:  # TODO: consider logging the traceback or adding an option to raise the exception instead of skipping
+                import traceback
                 warn(f"Error processing file {path}: {e}. Skipping this file.")
+                warn(traceback.format_exc())
                 yield pd.DataFrame(), None
                 continue
             
