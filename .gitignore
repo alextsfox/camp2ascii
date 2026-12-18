@@ -3,6 +3,7 @@
 
 **.tdf
 **.sh
+!examples/example.sh
 
 __pycache__
 *.pyc
@@ -14,8 +15,10 @@ __pycache__
 **.err
 **.out
 tests/c2a/*
-*.py
+personal_test.py
 **.ipynb
+!examples/example.sh
+!examples/example.ipynb
 
 publish.txt
 .venv
@@ -23,3 +26,8 @@ publish.txt
 dist/
 build/
 **.egg-info/
+
+examples/converted/
+
+README.html
+README_files/

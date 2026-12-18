@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from pathlib import Path
 
 import numpy as np
@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
 # Numerical constants
 MAX_FIELD = 40  # maximum length of a field name in the ascii header
-NB_MAX_FIELDS = 200  # maximum number of fields in a frame
-MAX_LINE = 2048  # maximum length of a header line in bytes
+NB_MAX_FIELDS = 1<<10  # maximum number of fields in a frame
+MAX_LINE = 1<<15  # maximum length of a header line in bytes
 MAX_FORMAT = 40  # maximum number of data lines in a frame
 TO_EPOCH = 631_152_000  # seconds between Unix epoch and Campbell epoch
 # TRUNC_FACTOR = 1.00001  # not used
@@ -29,6 +29,9 @@ FP2_NAN = 7999
 FP4_NAN = 99999
 UINT2_NAN = 65535
 
+OutputFormatLike = Literal["pandas", "feather", "parquet", "csv", "toa5"]
+TimedateFilenameLike = Literal["ymd", "yj"]
+
 class OutputFormat(Enum):
     TOA5 = 0
     CSV = 1
@@ -36,7 +39,7 @@ class OutputFormat(Enum):
     PARQUET = 3
     PANDAS = 4
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class Config:
     input_files: list[Path]
     out_dir: Path
@@ -52,6 +55,7 @@ class Config:
     verbose: int
     mode: str
     log_file: Path | None
+    timestamp_index: bool
 
 class FileType(Enum):
     TOB1 = auto()

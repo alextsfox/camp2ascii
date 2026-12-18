@@ -1,5 +1,3 @@
-# TODO: output a generator of pandas dataframes that can either be piped to a file or returned as a list of dataframes.
-
 import csv
 from pathlib import Path
 import warnings
@@ -66,7 +64,7 @@ def write_csv_file(
     log(f"Wrote csv file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")
 
 
-def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True):
+def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True, timestamp_index: bool = False):
     """write a feather file."""
     output_path = Path(output_path)
     if not include_timestamp:
@@ -75,13 +73,16 @@ def write_feather_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2H
         df.drop(columns="RECORD", inplace=True, errors='ignore')
     if header.file_type == FileType.TOB1:
         df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
+
+    if "TIMESTAMP" in df.columns and timestamp_index:
+        df.set_index("TIMESTAMP", inplace=True)
     df.to_feather(output_path)
 
     log = get_global_log()
     log(f"Wrote feather file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")
 
 
-def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True):
+def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2Header | TOB3Header, output_path: Path | str, include_timestamp: bool = True, include_record: bool = True, timestamp_index: bool = False):
     """write a parquet file."""
     output_path = Path(output_path)
     if not include_timestamp:
@@ -90,8 +91,9 @@ def write_parquet_file(df: pd.DataFrame, header: TOA5Header | TOB1Header | TOB2H
         df.drop(columns="RECORD", inplace=True, errors='ignore')
     if header.file_type == FileType.TOB1:
         df.drop(columns=["SECONDS", "NANOSECONDS"], inplace=True, errors='ignore')
-    
-    df.to_parquet(output_path, index=False)
+    if "TIMESTAMP" in df.columns and timestamp_index:
+        df.set_index("TIMESTAMP", inplace=True)
+    df.to_parquet(output_path)
 
     log = get_global_log()
     log(f"Wrote parquet file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")
@@ -220,7 +222,6 @@ def write_toa5_file(
 #             if header.file_type != FileType.TOA5:
 #                 for name, csci_dtype in zip(header.names, header.csci_dtypes):
 #                     if csci_dtype in {"NSEC", "SECNANO"}:
-#                         # TODO: figure out how to truncate subsecond precision where appropriate
 #                         df[name] = pd.to_datetime(df[name], unit='ns').dt.strftime(r'%Y-%m-%d %H:%M:%S.%f')#.str.rstrip("0").str.rstrip(".").apply(lambda x: f'"{x}""')
 
 #             # do this before rounding so that we don't accidentally quote numeric fields that have been formatted
@@ -261,9 +262,6 @@ def write_toa5_file(
 #             # chunksize is set to 10MB or the size of the dataframe, whichever is smaller.
 #             chunksize=min((10*1024*1024) // (df.memory_usage(index=False).sum() / df.shape[0]), df.shape[0])
 #         )
-
-#     # TODO: this could be turned into a generator that yields the dataframe. Depending on configuration, this generator is then called by an output function that either writes the dataframe to a TOA5, generic CSV, feather, parquet, or just passes the dataframe through. This would also make our timedate filenames and split by time functinoality easier to implement. This function would be renamed something like format_output_df or something
-#     # TODO: add a strict_toa5_format option that, when enabled, writes the file line-by-line, exactly with toa5 specifications. When disabled, we can write the file more efficiently and using less business logic, but the output may not be strictly compliant with toa5 specifications
 
 #     log = get_global_log()
 #     log(f"Wrote output file {output_path.relative_to(output_path.parent.parent.parent)} with {df.shape[0]} records and {df.shape[1]} fields.")
