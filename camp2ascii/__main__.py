@@ -18,7 +18,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         prog="camp2ascii",
         description=""\
             "CLI tool to convert Campbell Scientific TOB1/TOB2/TOB3 binary files to ASCII \n" \
-            "(TOA5) or other formats (CSV, Feather, Parquet).",
+            "(TOA5) or other formats (CSV, Feather, Parquet). See the github repo page \n"\
+            "(https://github.com/alex-fox/camp2ascii) for more information and examples.",
         formatter_class=argparse.RawTextHelpFormatter,
     )
     parser.add_argument(

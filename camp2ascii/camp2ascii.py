@@ -50,6 +50,8 @@ def camp2ascii(
     """Primary API function to convert Campbell Scientific TOB files to ASCII (and other formats). Despite the name, it can also return data as Pandas DataFrames and other binary formats`.
 
     Binary files will be read from `input_files`, converted to to ASCII or another format, and written to `output_dir` or returned.
+
+    See the github repo page (https://github.com/alex-fox/camp2ascii) for more information and examples.
     
     Note
     ----

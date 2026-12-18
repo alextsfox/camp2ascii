@@ -28,3 +28,6 @@ build/
 **.egg-info/
 
 examples/converted/
+
+README.html
+README_files/
