@@ -37,7 +37,14 @@ This will attempt to convert all files matching the glob pattern `./64293_20Hz*.
 
 `toa5_to_pandas` reads a TOA5 file into a pandas DataFrame, attempting to infer the correct data types for each column.
 
-`combine_by_time` is an experimental convenience function designed to mimic the `Use Time` option in the Campbell Scientific CardConvert software by aligning and merging Parquet files with time indices. See the [API reference](#python-api-reference) for parameters.
+Similar to the `Use Time` option in the Campbell Scientific CardConvert software, 
+the `combine_by_time` function combines data files and reorganizes them into 
+regular time intervals, such as one DataFrame per day, regardless of the original 
+file boundaries. It yields (interval_start, DataFrame) pairs that you can save 
+or analyze separately; omit output_interval to combine all data into a single 
+DataFrame. The resulting files will completely fill each time window with data, 
+including NaNs for any missing timestamps, allowing them to be passed to downstream 
+software such as EddyPro. See the [API reference](#python-api-reference) for parameters.
 
 ### Convert to ASCII and analyze
 
@@ -193,4 +200,4 @@ Requires `pyarrow`. Returns an iterator of `(window_start, DataFrame)` tuples. `
 | `float_format` | NumPy dtype | `"float32"` | Floating-point dtype for output columns. |
 
 ## Further examples
-Further examples can be found in the `examples` directory of the [project repository](https://github.com/alextsfox/camp2ascii/tree/master/examples/example.ipynb)
+Further examples can be found in the `examples` directory of the [project repository](https://github.com/alextsfox/camp2ascii/tree/master/examples)
