@@ -22,7 +22,7 @@ from .logginghandler import get_global_log, set_global_log
 from .utils import toa5_to_pandas
 
 if TYPE_CHECKING:
-    from tqdm import tqdm
+    from tqdm.auto import tqdm
 
 
 def data_to_pandas(data_structured: np.ndarray, header: TOB3Header | TOB2Header | TOB1Header) -> pd.DataFrame:
@@ -352,7 +352,7 @@ def _build_config(
 
     if pbar:
         try:
-            from tqdm import tqdm
+            from tqdm.auto import tqdm
             total_bytes_to_read = sum(p.stat().st_size for p in input_files)
             pbar = tqdm(
                 total=total_bytes_to_read, 
