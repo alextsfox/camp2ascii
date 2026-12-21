@@ -1,3 +1,6 @@
+# 1.3.1
+* minor fixes and improvements
+
 # 1.3.0
 This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes. 
 
