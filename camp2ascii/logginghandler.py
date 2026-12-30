@@ -67,6 +67,8 @@ def set_global_log(
     _GLOBAL_LOG = log
 
 
-def get_global_log() -> Callable | None:
-    """Return the configured global log callable, or None if unset."""
+def get_global_log() -> Callable:
+    """Return the configured global log callable, configuring a silent default if unset."""
+    if _GLOBAL_LOG is None:
+        set_global_log("api", verbose=0)
     return _GLOBAL_LOG

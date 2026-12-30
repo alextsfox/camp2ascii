@@ -28,7 +28,7 @@ from .warninghandler import get_global_warn, set_global_warn
 from .logginghandler import get_global_log, set_global_log
 
 if TYPE_CHECKING:
-    from tqdm import tqdm
+    from tqdm.auto import tqdm
 
 def camp2ascii(
         input_files: str | Path, 

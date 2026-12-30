@@ -1,3 +1,7 @@
+# 1.3.1
+* fixed a bug where `combine_by_time` raised a TypeError when trying to log messages
+* minor fixes and improvements
+
 # 1.3.0
 This version implements several major changes to the Python API and CLI, add several new features, performance improvements, and bug fixes. 
 
