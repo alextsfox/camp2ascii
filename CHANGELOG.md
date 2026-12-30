@@ -1,4 +1,5 @@
 # 1.3.1
+* fixed a bug where `combine_by_time` raised a TypeError when trying to log messages
 * minor fixes and improvements
 
 # 1.3.0
