@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
+import warnings
 
 import numpy as np
 from numpy.lib.recfunctions import structured_to_unstructured
@@ -60,7 +61,9 @@ def data_to_pandas(data_structured: np.ndarray, header: TOB3Header | TOB2Header 
         else:
             col = data_structured[tname]
         try:
-            df[name] = col.astype(FINAL_TYPES[t])
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                df[name] = col.astype(FINAL_TYPES[t])
         except UnicodeDecodeError:
             df[name] = ""
             warn(f"UnicodeDecodeError encountered while decoding ASCII field '{name}' in {header.path.relative_to(header.path.parent.parent.parent)}. This column will be filled with empty strings.")
@@ -139,9 +142,11 @@ def minor_frames_to_pandas(
             lineno += sub_nlines
             
     df = data_to_pandas(data_structured, header)
-    
-    df["TIMESTAMP"] = pd.to_datetime(timestamps, unit='ns')
-    df["RECORD"] = records
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        df["TIMESTAMP"] = pd.to_datetime(timestamps, unit='ns')
+        df["RECORD"] = records
     return df
 
 def process_file(path: Path | str, n_invalid: int | None = None) -> tuple[pd.DataFrame, TOA5Header | TOB1Header | TOB2Header | TOB3Header]:
@@ -158,8 +163,10 @@ def process_file(path: Path | str, n_invalid: int | None = None) -> tuple[pd.Dat
             df = data_to_pandas(data_structured, header)
             # timestamps and records are gleaned from the header information, not from the data blocks
             timestamps, records, footers = compute_timestamps_and_records(headers_raw, footers_raw, header)
-            df["TIMESTAMP"] = pd.to_datetime(timestamps, unit='ns')
-            df["RECORD"] = records
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                df["TIMESTAMP"] = pd.to_datetime(timestamps, unit='ns')
+                df["RECORD"] = records
             df = df[[df.columns[-1]] + list(df.columns[:-1])]  # move record to the front
 
             # minor frames need special handling

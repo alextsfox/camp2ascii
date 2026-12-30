@@ -39,5 +39,8 @@ def set_global_warn(mode: str, verbose: int = 1, logfile_buffer:io.BufferedWrite
     global _GLOBAL_WARN
     _GLOBAL_WARN = warn
 
-def get_global_warn() -> Callable | None:
+def get_global_warn() -> Callable:
+    """Return the configured global warn callable, configuring the API default if unset."""
+    if _GLOBAL_WARN is None:
+        set_global_warn("api")
     return _GLOBAL_WARN
